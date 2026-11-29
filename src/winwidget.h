@@ -79,6 +79,8 @@ struct __winwidget {
 	int y;
 	int w;
 	int h;
+	int rendered_w;
+	int rendered_h;
 	int im_w;
 	int im_h;
 	int force_aliasing;
