@@ -10,7 +10,7 @@ install_fonts ?= 1
 magic ?= 0
 mkstemps ?= 1
 verscmp ?= 1
-wayland ?= 1
+wayland ?= 0
 xinerama ?= 1
 
 PKG_CONFIG ?= pkg-config
