@@ -1558,7 +1558,7 @@ void feh_display_status(char stat)
 	return;
 }
 
-void feh_edit_inplace(winwidget w, int op)
+void feh_edit_inplace(winwidget w, signed char op)
 {
 	int tmp;
 	Imlib_Image old = NULL;
@@ -1738,7 +1738,7 @@ gib_list *feh_wrap_string(char *text, int wrap_width, Imlib_Font fn, gib_style *
 	return lines;
 }
 
-void feh_edit_inplace_lossless(winwidget w, int op)
+void feh_edit_inplace_lossless(winwidget w, signed char op)
 {
 	char *filename = FEH_FILE(w->file->data)->filename;
 	int len = strlen(filename) + 1;
@@ -1757,7 +1757,7 @@ void feh_edit_inplace_lossless(winwidget w, int op)
 		sprintf(op_name,  "mirror");
 		sprintf(op_op,    "-flip");
 	} else
-		snprintf(op_value, 4, "%d", 90 * op);
+		snprintf(op_value, 10, "%d", 90 * op);
 
 	snprintf(file_str, len, "%s", filename);
 
