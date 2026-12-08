@@ -73,6 +73,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "structs.h"
 #include "menu.h"
+#include "display.h"
 
 #include "utils.h"
 
@@ -92,10 +93,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define XY_IN_RECT(x, y, rx, ry, rw, rh) \
 (((x) >= (rx)) && ((y) >= (ry)) && ((x) < ((rx) + (rw))) && ((y) < ((ry) + (rh))))
 
-#define DEFAULT_FONT "yudit/11"
-#define DEFAULT_MENU_FONT "yudit/10"
-#define DEFAULT_FONT_BIG "yudit/12"
-#define DEFAULT_FONT_TITLE "yudit/14"
+#define DEFAULT_FONT "NotoSans-Medium/11"
+#define DEFAULT_MENU_FONT "NotoSans-Medium/10"
+#define DEFAULT_FONT_BIG "NotoSans-Medium/12"
+#define DEFAULT_FONT_TITLE "NotoSans-Medium/14"
 
 enum mode_type { MODE_NORMAL = 0, MODE_PAN, MODE_ZOOM, MODE_ROTATE, MODE_BLUR, MODE_NEXT
 };
@@ -162,12 +163,14 @@ void restore_stdin(void);
 void feh_event_handle_keypress(XEvent * ev);
 void feh_event_handle_keyrelease(XEvent * ev);
 void feh_event_handle_stdin(void);
-void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysym, unsigned int button);
+void feh_event_handle_menu_key(unsigned int state, KeySym keysym);
+void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysym, unsigned int button, char *buf, unsigned int buf_len);
 fehkey *feh_str_to_kb(char * action);
 void feh_action_run(feh_file * file, char *action, winwidget winwid);
 char *format_size(double size);
 char *feh_printf(char *str, feh_file * file, winwidget winwid, int shell);
 void im_weprintf(winwidget w, char *fmt, ...);
+Imlib_Font feh_load_font_scaled(char *name, double scale);
 void feh_draw_zoom(winwidget w);
 void feh_draw_checks(winwidget win);
 void cb_slide_timer(void *data);
@@ -187,8 +190,8 @@ void feh_reload_image(winwidget w, int resize, int force_new);
 void feh_filelist_image_remove(winwidget winwid, char do_delete);
 void feh_print_load_error(char *file, winwidget w, Imlib_Load_Error err, enum feh_load_error feh_err);
 void slideshow_save_image(winwidget win);
-void feh_edit_inplace(winwidget w, int orientation);
-void feh_edit_inplace_lossless(winwidget w, int orientation);
+void feh_edit_inplace(winwidget w, signed char orientation);
+void feh_edit_inplace_lossless(winwidget w, signed char orientation);
 gib_list *feh_wrap_string(char *text, int wrap_width, Imlib_Font fn, gib_style * style);
 char *build_caption_filename(feh_file * file, short create_dir);
 gib_list *feh_list_jump(gib_list * root, gib_list * l, int direction, int num);
@@ -212,10 +215,10 @@ extern XineramaScreenInfo *xinerama_screens;
 extern int xinerama_screen;
 #endif				/* HAVE_LIBXINERAMA */
 
-/* Thumbnail sizes */
 extern int cmdargc;
 extern char **cmdargv;
 extern Window root;
+extern XIC input_context;
 extern XContext xid_context;
 extern Screen *scr;
 extern unsigned char reset_output;

@@ -208,6 +208,8 @@ static void feh_event_handle_ButtonPress(XEvent * ev)
 		return;
 	}
 
+	winwid->just_mapped = 0;
+
 	state = ev->xbutton.state & (ControlMask | ShiftMask | Mod1Mask | Mod4Mask);
 	button = ev->xbutton.button;
 
@@ -323,7 +325,7 @@ static void feh_event_handle_ButtonPress(XEvent * ev)
 
 	} else {
 		D(("Received other ButtonPress event\n"));
-		feh_event_handle_generic(winwid, state, NoSymbol, button);
+		feh_event_handle_generic(winwid, state, NoSymbol, button, NULL, 0);
 	}
 	return;
 }
@@ -441,7 +443,19 @@ void feh_event_handle_ConfigureNotify(XEvent * ev)
 					opt.geom_h = w->h;
 				}
 				winwidget_render_image(w, 0, 0);
+				if (w->just_mapped) {
+					/*
+					 * Looks like we're being adjusted by a tiling window manager.
+					 * Set fixed geometry so that we will not make further (futile) resize attempts.
+					 * This avoids flickering during image changes when feh is running in a tiling window.
+					 * It's still kind of an ugly workaround.
+					 */
+					D(("Environment looks like a tiling window manager -- setting fixed geometry mode\n"));
+					opt.geom_enabled = 1;
+					opt.geom_flags |= WidthValue | HeightValue;
+				}
 			}
+			w->just_mapped = 0;
 		}
 	}
 
@@ -475,8 +489,8 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 	int dx, dy;
 	int scr_width, scr_height;
 
-	scr_width = scr->width;
-	scr_height = scr->height;
+	scr_width = feh_screen_width();
+	scr_height = feh_screen_height();
 #ifdef HAVE_LIBXINERAMA
 	if (opt.xinerama && xinerama_screens) {
 		scr_width = xinerama_screens[xinerama_screen].width;
@@ -543,7 +557,7 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 			}
 		}
 	} else if (opt.mode == MODE_ZOOM) {
-		while (XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
+		while (disp && XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
 
 		winwid = winwidget_get_from_window(ev->xmotion.window);
 		if (winwid) {
@@ -568,11 +582,12 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 					- (winwid->im_click_offset_y * winwid->zoom);
 
 			winwidget_render_image(winwid, 0, 1);
+			winwid->just_mapped = 0;
 		}
 	} else if ((opt.mode == MODE_PAN) || (opt.mode == MODE_NEXT)) {
 		int orig_x, orig_y;
 
-		while (XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
+		while (disp && XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
 		winwid = winwidget_get_from_window(ev->xmotion.window);
 		if (winwid) {
 			if (opt.mode == MODE_NEXT) {
@@ -602,42 +617,45 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 			 * parse. Since that event would undo the effect of the pointer
 			 * warp, we need to change the click_offset to compensate this.
 			 */
-			if ((winwid->w - ev->xmotion.x <= 1) && (winwid->im_x < 0))
-			{
-				XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0, 3,
-					ev->xmotion.y);
-				winwid->click_offset_x -= winwid->w - 4;
-			}
-			// TODO needlessly warps for certain zoom levels
-			else if ((ev->xmotion.x <= 1) && (winwid->im_x >
-					(winwid->w - winwid->im_w * winwid->zoom)))
-			{
-				XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
-					winwid->w - 4, ev->xmotion.y);
-				winwid->click_offset_x += winwid->w - 4;
-			}
-			else if ((winwid->h - ev->xmotion.y <= 1)
-					&& (winwid->im_y < 0))
-			{
-				XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
-					ev->xmotion.x, 3);
-				winwid->click_offset_y -= winwid->h - 4;
-			}
-			// TODO needlessly warps for certain zoomlevels
-			else if ((ev->xmotion.y <= 1) && (winwid->im_y >
-					(winwid->h - winwid->im_h * winwid->zoom)))
-			{
-				XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
-					ev->xmotion.x, winwid->h - 4);
-				winwid->click_offset_y += winwid->h - 4;
+			if (disp) {
+				if ((winwid->w - ev->xmotion.x <= 1) && (winwid->im_x < 0))
+				{
+					XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0, 3,
+						ev->xmotion.y);
+					winwid->click_offset_x -= winwid->w - 4;
+				}
+				// TODO needlessly warps for certain zoom levels
+				else if ((ev->xmotion.x <= 1) && (winwid->im_x >
+						(winwid->w - winwid->im_w * winwid->zoom)))
+				{
+					XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
+						winwid->w - 4, ev->xmotion.y);
+					winwid->click_offset_x += winwid->w - 4;
+				}
+				else if ((winwid->h - ev->xmotion.y <= 1)
+						&& (winwid->im_y < 0))
+				{
+					XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
+						ev->xmotion.x, 3);
+					winwid->click_offset_y -= winwid->h - 4;
+				}
+				// TODO needlessly warps for certain zoomlevels
+				else if ((ev->xmotion.y <= 1) && (winwid->im_y >
+						(winwid->h - winwid->im_h * winwid->zoom)))
+				{
+					XWarpPointer(disp, None, winwid->win, 0, 0, 0, 0,
+						ev->xmotion.x, winwid->h - 4);
+					winwid->click_offset_y += winwid->h - 4;
+				}
 			}
 
 			if ((winwid->im_x != orig_x)
 					|| (winwid->im_y != orig_y))
 				winwidget_render_image(winwid, 0, 1);
+			winwid->just_mapped = 0;
 		}
 	} else if (opt.mode == MODE_ROTATE) {
-		while (XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
+		while (disp && XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
 		winwid = winwidget_get_from_window(ev->xmotion.window);
 		if (winwid) {
 			D(("Rotating\n"));
@@ -657,9 +675,10 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 			winwid->im_angle = (ev->xmotion.x - winwid->w / 2) / ((double) winwid->w / 2) * 3.1415926535;
 			D(("angle: %f\n", winwid->im_angle));
 			winwidget_render_image(winwid, 0, 1);
+			winwid->just_mapped = 0;
 		}
 	} else if (opt.mode == MODE_BLUR) {
-		while (XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
+		while (disp && XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
 		winwid = winwidget_get_from_window(ev->xmotion.window);
 		if (winwid) {
 			Imlib_Image temp, ptr;
@@ -681,9 +700,10 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 				gib_imlib_free_image_and_decache(winwid->im);
 				winwid->im = ptr;
 			}
+			winwid->just_mapped = 0;
 		}
 	} else {
-		while (XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
+		while (disp && XCheckTypedWindowEvent(disp, ev->xmotion.window, MotionNotify, ev));
 		winwid = winwidget_get_from_window(ev->xmotion.window);
 		if (winwid != NULL) {
 			if (winwid->type == WIN_TYPE_THUMBNAIL) {
@@ -695,8 +715,9 @@ static void feh_event_handle_MotionNotify(XEvent * ev)
 				thumbnail = feh_thumbnail_get_thumbnail_from_coords(x, y);
 				feh_thumbnail_select(winwid, thumbnail);
 			} else {
-				feh_event_handle_generic(winwid, ev->xmotion.state | Mod3Mask, NoSymbol, 0);
+				feh_event_handle_generic(winwid, ev->xmotion.state | Mod3Mask, NoSymbol, 0, NULL, 0);
 			}
+			winwid->just_mapped = 0;
 		}
 	}
 	return;

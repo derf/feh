@@ -36,6 +36,9 @@ libcurl remote file support $MAN_CURL$
 Xinerama multi-monitor support $MAN_XINERAMA$
 .
 .It
+native Wayland support $MAN_WAYLAND$
+.
+.It
 libexif builtin EXIF reader $MAN_EXIF$
 .
 .It
@@ -249,7 +252,7 @@ Use format specifiers to refer to image info, see
 .Sx FORMAT SPECIFIERS
 for details.
 Example usage:
-.Qq feh \-A Qo mv -n %F \[ti]/images/%N Qc * .
+.Qq feh \-A Qo mv \-n %F \[ti]/images/%N Qc * .
 .
 .It Cm \-\-action1 No .. Cm \-\-action9 Oo Ar flag Oc Ns Oo [ Ar title ] Oc Ns Ar action
 .
@@ -287,6 +290,24 @@ currently cannot detect this at runtime.
 .It Cm \-Z , \-\-auto\-zoom
 .
 Zoom pictures to screen size in fullscreen / fixed geometry mode.
+.
+.It Cm \-\-backend Ar backend
+.
+Select the display backend:
+.Cm auto
+(the default),
+.Cm wayland ,
+or
+.Cm x11 .
+Automatic selection tries Wayland when
+.Ev WAYLAND_DISPLAY
+or
+.Ev WAYLAND_SOCKET
+is set, then falls back to X11 if the connection fails.
+Wallpaper setting and
+.Cm \-\-window\-id
+select X11 automatically.
+An explicit backend selection does not fall back.
 .
 .It Cm \-x , \-\-borderless
 .
@@ -344,7 +365,7 @@ Negative values restore the default by disabling conversion altogether.
 .
 .It Cm \-\-class Ar class
 .
-Set the X11 class hint to
+Set the X11 class hint, or the Wayland application ID, to
 .Ar class .
 .
 Default: feh
@@ -430,7 +451,7 @@ will read the filelist from its standard input.
 Set global font.
 Should be a truetype font, resident in the current directory or the font
 directory, and should be defined in the form fontname/size, like
-.Qq yudit/12
+.Qq NotoSans-Medium/12
 .Pq which is the default .
 .
 .It Cm \-C , \-\-fontpath Ar path
@@ -492,6 +513,7 @@ Use a fixed window size as specified in the X-style geometry
 .Ar string ,
 e.g. 640x480.
 An optional +x+y window offset can be specified.
+On Wayland, the compositor chooses the window position and ignores this offset.
 Combine with
 .Cm \-\-scale\-down
 to scale down larger images like in fullscreen mode.
@@ -514,6 +536,7 @@ Accepted values: default, checks, or an XColor
 .Pq e.g. Qo black Qc or Qo #428bdd Qc .
 Note that some shells treat the hash symbol as a special character, so you
 may need to quote or escape it for the XColor code to work.
+On Wayland, colours must be black, white, #RGB, or #RRGGBB.
 .
 In windowed mode, the default is checks
 .Pq a checkered background so transparent image parts are easy to see .
@@ -599,7 +622,7 @@ If you only care about one parameter, set the other to 0
 .
 Use
 .Ar font
-.Pq truetype, with size, like Qq yudit/12
+.Pq truetype, with size, like Qq NotoSans-Medium/12
 as menu font.
 .
 .It Cm \-\-min\-dimension Ar width No x Ar height
@@ -974,6 +997,9 @@ attributes, such as full-screen mode.
 .It Cm \-\-xinerama\-index Ar monitor
 .
 .Pq optional feature, $MAN_XINERAMA$ in this build
+On Wayland, select the output for fullscreen windows by its zero-based index
+in the compositor's output list.
+.Pp
 Override
 .Nm Ns No 's
 idea of the active Xinerama monitor.
@@ -2137,7 +2163,7 @@ Open each image in \[ti]/Pictures/holidays in its own window
 Show the images in .../presentation, sorted by name, in fullscreen,
 automatically change to the next image after 5 seconds
 .
-.It feh \-rSwidth \-A Qo mv %F \[ti]/images/\&%N Qc \[ti]/Pictures
+.It feh \-rSwidth \-A Qo mv \-n %F \[ti]/images/\&%N Qc \[ti]/Pictures
 .
 View all images in \[ti]/Pictures and below, sorted by width, move an image to
 \[ti]/image/image_name when enter is pressed
@@ -2290,6 +2316,13 @@ IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+.
+.Pp
+.
+.Nm
+bundles the NotoSans font, which is (C) The Noto Project Authors
+.Pq https://github.com/notofonts/latin-greek-cyrillic
+and licensed under the SIL Open Font License, Version 1.1.
 .
 .Pp
 .

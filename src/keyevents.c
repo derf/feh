@@ -375,20 +375,42 @@ void feh_event_handle_stdin(void)
 		keysym = XStringToKeysym(stdin_buf);
 
 	if (window_num && keysym)
-		feh_event_handle_generic(windows[0], is_esc * Mod1Mask, keysym, 0);
+		feh_event_handle_generic(windows[0], is_esc * Mod1Mask, keysym, 0, NULL, 0);
 
 	is_esc = 0;
+}
+
+void feh_event_handle_menu_key(unsigned int state, KeySym keysym)
+{
+	feh_menu_item *selected_item;
+	feh_menu *selected_menu;
+
+	if (!menu_root)
+		return;
+	selected_item = feh_menu_find_selected_r(menu_root, &selected_menu);
+	if (feh_is_kp(EVENT_menu_close, state, keysym, 0))
+		feh_menu_hide(menu_root, True);
+	else if (feh_is_kp(EVENT_menu_parent, state, keysym, 0))
+		feh_menu_select_parent(selected_menu);
+	else if (feh_is_kp(EVENT_menu_down, state, keysym, 0))
+		feh_menu_select_next(selected_menu, selected_item);
+	else if (feh_is_kp(EVENT_menu_up, state, keysym, 0))
+		feh_menu_select_prev(selected_menu, selected_item);
+	else if (feh_is_kp(EVENT_menu_child, state, keysym, 0))
+		feh_menu_select_submenu(selected_menu);
+	else if (feh_is_kp(EVENT_menu_select, state, keysym, 0))
+		feh_menu_item_activate(selected_menu, selected_item);
+	return;
 }
 
 void feh_event_handle_keypress(XEvent * ev)
 {
 	int state;
 	char kbuf[20];
+	unsigned long int kbuf_used = 0;
 	KeySym keysym;
 	XKeyEvent *kev;
 	winwidget winwid = NULL;
-	feh_menu_item *selected_item;
-	feh_menu *selected_menu;
 
 	winwid = winwidget_get_from_window(ev->xkey.window);
 
@@ -398,7 +420,17 @@ void feh_event_handle_keypress(XEvent * ev)
 	}
 
 	kev = (XKeyEvent *) ev;
-	XLookupString(&ev->xkey, (char *) kbuf, sizeof(kbuf), &keysym, NULL);
+	if (input_context != NULL) {
+		kbuf_used = Xutf8LookupString(input_context, kev, (char *) kbuf, sizeof(kbuf), &keysym, NULL);
+	} else {
+		kbuf_used = XLookupString(&ev->xkey, (char *) kbuf, sizeof(kbuf), &keysym, NULL);
+	}
+	if (kbuf_used < sizeof(kbuf)) {
+		kbuf[kbuf_used] = 0;
+	} else {
+		kbuf[19] = 0;
+	}
+	D(("X(utf8)LookupString set kbuf = %s, keysym = %08x\n", kbuf, keysym));
 	state = kev->state & (ControlMask | ShiftMask | Mod1Mask | Mod4Mask);
 
 	if (ignore_space(keysym))
@@ -406,24 +438,16 @@ void feh_event_handle_keypress(XEvent * ev)
 
 	/* menus are showing, so this is a menu control keypress */
 	if (ev->xbutton.window == menu_cover) {
-		selected_item = feh_menu_find_selected_r(menu_root, &selected_menu);
-		if (feh_is_kp(EVENT_menu_close, state, keysym, 0))
-			feh_menu_hide(menu_root, True);
-		else if (feh_is_kp(EVENT_menu_parent, state, keysym, 0))
-			feh_menu_select_parent(selected_menu);
-		else if (feh_is_kp(EVENT_menu_down, state, keysym, 0))
-			feh_menu_select_next(selected_menu, selected_item);
-		else if (feh_is_kp(EVENT_menu_up, state, keysym, 0))
-			feh_menu_select_prev(selected_menu, selected_item);
-		else if (feh_is_kp(EVENT_menu_child, state, keysym, 0))
-			feh_menu_select_submenu(selected_menu);
-		else if (feh_is_kp(EVENT_menu_select, state, keysym, 0))
-			feh_menu_item_activate(selected_menu, selected_item);
+		feh_event_handle_menu_key(state, keysym);
 		return;
 	}
 
 	if (winwid == NULL)
 		return;
+	if (XFilterEvent(ev, None)) {
+		D(("Event filtered\n"));
+		return;
+	}
 
 	switch (keysym) {
 		case XK_Left:
@@ -487,7 +511,7 @@ void feh_event_handle_keypress(XEvent * ev)
 				dx = (hor & DIR_LEFT) ? opt.scroll_step : -opt.scroll_step;
 				dy = (ver & DIR_UP)   ? opt.scroll_step : -opt.scroll_step;
 			} else {
-				feh_event_handle_generic(winwid, state, keysym, 0);
+				feh_event_handle_generic(winwid, state, keysym, 0, kbuf, kbuf_used);
 				return;
 			}
 
@@ -499,7 +523,7 @@ void feh_event_handle_keypress(XEvent * ev)
 		}
 	}
 
-	feh_event_handle_generic(winwid, state, keysym, 0);
+	feh_event_handle_generic(winwid, state, keysym, 0, kbuf, kbuf_used);
 }
 
 void feh_event_handle_keyrelease(XEvent *ev)
@@ -542,7 +566,7 @@ fehkey *feh_str_to_kb(char *action)
 	return NULL;
 }
 
-void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysym, unsigned int button) {
+void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysym, unsigned int button, char *buf, unsigned int buf_len) {
 	int curr_screen = 0;
 
 	if (winwid->caption_entry && (keysym != NoSymbol)) {
@@ -560,7 +584,8 @@ void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysy
 					build_caption_filename(FEH_FILE(winwid->file->data), 1);
 				winwid->caption_entry = 0;
 				winwidget_render_image_cached(winwid);
-				XFreePixmap(disp, winwid->bg_pmap_cache);
+				if (winwid->bg_pmap_cache)
+					XFreePixmap(disp, winwid->bg_pmap_cache);
 				winwid->bg_pmap_cache = 0;
 				fp = fopen(caption_filename, "w");
 				if (!fp) {
@@ -573,25 +598,36 @@ void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysy
 			}
 			break;
 		case XK_Escape:
-			/* cancel, revert caption */
+			/* revert caption */
 			winwid->caption_entry = 0;
 			free(FEH_FILE(winwid->file->data)->caption);
 			FEH_FILE(winwid->file->data)->caption = NULL;
 			winwidget_render_image_cached(winwid);
-			XFreePixmap(disp, winwid->bg_pmap_cache);
+			if (winwid->bg_pmap_cache)
+				XFreePixmap(disp, winwid->bg_pmap_cache);
 			winwid->bg_pmap_cache = 0;
 			break;
 		case XK_BackSpace:
-			/* backspace */
-			ESTRTRUNC(FEH_FILE(winwid->file->data)->caption, 1);
+			/*
+			 * The C grammar is funny. Labels (e.g., this case block) must precede a statement (e.g., a function call) – a variable declaration is not a statement.
+			 * This load-bearing semicolon satisfies -Wfree-labels; otherwise we'd get "a label can only be part of a statement and a declaration is not a statement".
+			 */
+			;
+			char *caption = FEH_FILE(winwid->file->data)->caption;
+			size_t cpos = strlen(caption);
+			while (cpos && --cpos && (caption[cpos] & 0x80) && !(caption[cpos] & 0x40)) {}
+			caption[cpos] = '\0';
 			winwidget_render_image_cached(winwid);
 			break;
 		default:
-			if (isascii(keysym)) {
-				/* append to caption */
+			/* append to caption */
+			if ((buf != NULL) && buf_len) {
+				ESTRAPPEND(FEH_FILE(winwid->file->data)->caption, buf);
+			} else if (isascii(keysym)) {
+				// TODO update feh_event_handle_stdin to pass buf as well.
 				ESTRAPPEND_CHAR(FEH_FILE(winwid->file->data)->caption, keysym);
-				winwidget_render_image_cached(winwid);
 			}
+			winwidget_render_image_cached(winwid);
 			break;
 		}
 		return;
@@ -884,6 +920,10 @@ void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysy
 				curr_screen = xinerama_screen = opt.xinerama_index;
 		}
 #endif				/* HAVE_LIBXINERAMA */
+		if (feh_is_wayland()) {
+			feh_wl_fullscreen(winwid, !winwid->full_screen);
+			return;
+		}
 		winwid->full_screen = !winwid->full_screen;
 		winwidget_destroy_xwin(winwid);
 		winwidget_create_window(winwid, winwid->im_w, winwid->im_h);
