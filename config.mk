@@ -12,6 +12,7 @@ mkstemps ?= 1
 verscmp ?= 1
 wayland ?= 0
 xinerama ?= 1
+x11scrnsaver ?= 1
 
 PKG_CONFIG ?= pkg-config
 WAYLAND_SCANNER ?= wayland-scanner
@@ -98,6 +99,12 @@ ifeq (${xinerama},1)
 	MAN_XINERAMA = enabled
 else
 	MAN_XINERAMA = disabled
+endif
+
+ifeq (${x11scrnsaver},1)
+	CFLAGS += -DHAVE_X11SCRNSAVER
+	LDLIBS += -lXss
+else
 endif
 
 ifeq (${exif},1)
