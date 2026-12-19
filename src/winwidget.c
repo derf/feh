@@ -586,7 +586,8 @@ void winwidget_render_image(winwidget winwid, int resize, int force_alias)
 	D(("sx: %4d sy: %4d sw: %4d sh: %4d dx: %4d dy: %4d dw: %4d dh: %4d zoom: %f\n",
 	   sx, sy, sw, sh, dx, dy, dw, dh, winwid->zoom));
 
-	if ((winwid->zoom != 1.0 || winwid->has_rotated) && !force_alias && !winwid->force_aliasing)
+	if ((winwid->zoom != 1.0 || winwid->canvas_scale != 1.0 || winwid->has_rotated) &&
+			!force_alias && !winwid->force_aliasing)
 		antialias = 1;
 
 	D(("winwidget_render(): winwid->im_angle = %f\n", winwid->im_angle));
