@@ -430,9 +430,11 @@ void feh_event_handle_ConfigureNotify(XEvent * ev)
 		winwidget w = winwidget_get_from_window(ev->xconfigure.window);
 
 		if (w) {
-			D(("configure size %dx%d\n", ev->xconfigure.width, ev->xconfigure.height));
-			if ((w->w != ev->xconfigure.width)
-					|| (w->h != ev->xconfigure.height)) {
+			D(("configure size %dx%d (rendered %dx%d)\n",
+			      ev->xconfigure.width, ev->xconfigure.height,
+			      w->rendered_w, w->rendered_h));
+			if ((w->rendered_w != ev->xconfigure.width)
+					|| (w->rendered_h != ev->xconfigure.height)) {
 				D(("assigning size and rerendering\n"));
 				w->w = ev->xconfigure.width;
 				w->h = ev->xconfigure.height;
