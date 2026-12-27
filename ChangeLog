@@ -1,3 +1,11 @@
+Sun, 27 Dec 2026 15:28:29 +0100  Birte Friesel <derf+feh@finalrewind.org>
+
+* Release v3.14
+    * Add native wayland support (patch by Jason A. Donenfeld). Build feh with
+      `wayland=1` to enable support for both X11 and Wayland rather than X11
+      only. By default, feh will automatically select the appropriate backend;
+      use `--backend` to override this.
+
 Wed, 16 Sep 2026 20:31:29 +0200  Birte Friesel <derf+feh@finalrewind.org>
 
 * Release v3.13.1
