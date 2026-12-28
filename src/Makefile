@@ -52,7 +52,7 @@ endif
 
 OBJECTS = ${TARGETS:.c=.o}
 
-I_SRCS = ${shell echo *.raw}
+I_SRCS = ${sort ${shell echo *.raw}}
 I_DSTS = ${I_SRCS:.raw=.inc}
 
 .DEFAULT_GOAL := feh
