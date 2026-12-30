@@ -99,7 +99,7 @@ uninstall:
 		echo rm -f ${scalable_icon_dir}/feh.svg; \
 		rm -f ${scalable_icon_dir}/feh.svg; \
 	fi
-	@if which gtk-update-icon-cache > /dev/null 2>&1; then \
+	@if test "${app}" = 1 && which gtk-update-icon-cache > /dev/null 2>&1; then \
 		gtk-update-icon-cache ${icon_dir}; \
 	fi
 
