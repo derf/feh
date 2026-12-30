@@ -37,10 +37,10 @@ unsigned char control_via_stdin = 0;
 
 // bit mask for held directions state
 static unsigned int held_directions = 0;
-#define DIR_LEFT  (1 << 0)
+#define DIR_LEFT (1 << 0)
 #define DIR_RIGHT (1 << 1)
-#define DIR_UP    (1 << 2)
-#define DIR_DOWN  (1 << 3)
+#define DIR_UP (1 << 2)
+#define DIR_DOWN (1 << 3)
 /* USAGE for DIR_LEFT as example
     set:
 held_directions |= DIR_LEFT
@@ -292,6 +292,26 @@ static short feh_is_kp(unsigned int key_index, unsigned int state,
 	return 0;
 }
 
+static unsigned int feh_scroll_direction(unsigned int state, KeySym keysym) {
+    if (feh_is_kp(EVENT_scroll_left, state, keysym, 0)
+        || feh_is_kp(EVENT_scroll_left_page, state, keysym, 0)) {
+        return DIR_LEFT;
+    }
+    if (feh_is_kp(EVENT_scroll_right, state, keysym, 0)
+        || feh_is_kp(EVENT_scroll_right_page, state, keysym, 0)) {
+        return DIR_RIGHT;
+    }
+    if (feh_is_kp(EVENT_scroll_up, state, keysym, 0)
+        || feh_is_kp(EVENT_scroll_up_page, state, keysym, 0)) {
+        return DIR_UP;
+    }
+    if (feh_is_kp(EVENT_scroll_down, state, keysym, 0)
+        || feh_is_kp(EVENT_scroll_down_page, state, keysym, 0)) {
+        return DIR_DOWN;
+    }
+    return 0;
+}
+
 void feh_event_invoke_action(winwidget winwid, unsigned char action)
 {
 	struct stat st;
@@ -449,24 +469,7 @@ void feh_event_handle_keypress(XEvent * ev)
 		return;
 	}
 
-	switch (keysym) {
-		case XK_Left:
-		case XK_KP_Left:
-			held_directions |= DIR_LEFT;
-			break;
-		case XK_Right:
-		case XK_KP_Right:
-			held_directions |= DIR_RIGHT;
-			break;
-		case XK_Up:
-		case XK_KP_Up:
-			held_directions |= DIR_UP;
-			break;
-		case XK_Down:
-		case XK_KP_Down:
-			held_directions |= DIR_DOWN;
-			break;
-	}
+	held_directions |= feh_scroll_direction(state, keysym);
 
 	{
 		unsigned int hor = held_directions & (DIR_LEFT | DIR_RIGHT);
@@ -536,24 +539,12 @@ void feh_event_handle_keyrelease(XEvent *ev)
 
 	XLookupString(&ev->xkey, (char *) kbuf, sizeof(kbuf), &keysym, NULL);
 
-	switch (keysym) {
-		case XK_Left:
-		case XK_KP_Left:
-			held_directions &= ~DIR_LEFT;
-			break;
-		case XK_Right:
-		case XK_KP_Right:
-			held_directions &= ~DIR_RIGHT;
-			break;
-		case XK_Up:
-		case XK_KP_Up:
-			held_directions &= ~DIR_UP;
-			break;
-		case XK_Down:
-		case XK_KP_Down:
-			held_directions &= ~DIR_DOWN;
-			break;
-	}
+	unsigned int state = ev->xkey.state & (ControlMask | ShiftMask | Mod1Mask | Mod4Mask);
+
+	if (ignore_space(keysym))
+		state &= ~ShiftMask;
+
+	held_directions &= ~feh_scroll_direction(state, keysym);
 }
 
 fehkey *feh_str_to_kb(char *action)
