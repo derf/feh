@@ -161,6 +161,7 @@ void init_buttonbindings(void);
 void setup_stdin(void);
 void restore_stdin(void);
 void feh_event_handle_keypress(XEvent * ev);
+void feh_event_handle_keyrelease(XEvent * ev);
 void feh_event_handle_stdin(void);
 void feh_event_handle_menu_key(unsigned int state, KeySym keysym);
 void feh_event_handle_generic(winwidget winwid, unsigned int state, KeySym keysym, unsigned int button, char *buf, unsigned int buf_len);
